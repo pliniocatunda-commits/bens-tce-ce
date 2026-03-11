@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bens do Município (TCE-CE)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Bens do Município (cód. 065)</h1>
+
+    <section class="controls">
+      <input id="searchInput" type="text" placeholder="Filtrar por descrição..." />
+      <button id="sortBtn" type="button" data-direction="asc">
+        Ordenar descrição: A–Z
+      </button>
+      <button id="reloadBtn" type="button">Recarregar</button>
+    </section>
+
+    <section class="status">
+      <p id="statusText"></p>
+    </section>
+
+    <section class="tableWrap">
+      <table>
+        <thead>
+          <tr>
+            <th>numero_registro_bem</th>
+            <th>descricao_bem</th>
+            <th>data_aquisicao_bem</th>
+            <th>data_referencia_bem</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
