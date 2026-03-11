@@ -1,131 +1,76 @@
-const API_URL =
-  "https://api-dados-abertos.tce.ce.gov.br/bens_municipios?codigo_municipio=065&data_aquisicao_bem=2010-01-01_2025-01-31&quantidade=0&deslocamento=1";
+// Adicionamos um proxy para contornar o bloqueio de CORS da API do governo
+const PROXY_URL = "https://api.allorigins.win/raw?url=";
+const TARGET_URL = "https://api-dados-abertos.tce.ce.gov.br/bens_municipios?codigo_municipio=065&data_aquisicao_bem=2010-01-01_2025-01-31&quantidade=0&deslocamento=1";
+const API_URL = PROXY_URL + encodeURIComponent(TARGET_URL);
 
 const tableBody = document.getElementById("tableBody");
 const statusText = document.getElementById("statusText");
 const searchInput = document.getElementById("searchInput");
 const sortBtn = document.getElementById("sortBtn");
-const reloadBtn = document.getElementById("reloadBtn");
 
 let originalItems = [];
-let viewItems = [];
 let sortDirection = "asc";
 
 function setStatus(msg) {
   statusText.textContent = msg;
 }
 
-function normalizeToArray(apiJson) {
-  // A API pode retornar um array direto OU um objeto com a lista em alguma chave.
-  if (Array.isArray(apiJson)) return apiJson;
-
-  // Tentativas comuns (ajuste depois de ver o console.log)
-  if (apiJson && Array.isArray(apiJson.data)) return apiJson.data;
-  if (apiJson && apiJson.result && Array.isArray(apiJson.result)) return apiJson.result;
-  if (apiJson && apiJson.items && Array.isArray(apiJson.items)) return apiJson.items;
-
-  // Se não achou, devolve vazio e você investiga no console
-  return [];
-}
-
-function formatDate(value) {
-  if (!value) return "";
-  // Mantém simples: se vier "YYYY-MM-DD..." você pode mostrar só a parte da data
-  if (typeof value === "string" && value.includes("T")) return value.split("T")[0];
-  return String(value);
-}
-
 function renderTable(items) {
   tableBody.innerHTML = "";
-
-  const fragment = document.createDocumentFragment();
-
-  for (const item of items) {
+  items.forEach(item => {
     const tr = document.createElement("tr");
-
-    const nr = document.createElement("td");
-    nr.textContent = item.numero_registro_bem ?? "";
-    tr.appendChild(nr);
-
-    const desc = document.createElement("td");
-    desc.textContent = item.descricao_bem ?? "";
-    tr.appendChild(desc);
-
-    const aq = document.createElement("td");
-    aq.textContent = formatDate(item.data_aquisicao_bem);
-    tr.appendChild(aq);
-
-    const ref = document.createElement("td");
-    ref.textContent = formatDate(item.data_referencia_bem);
-    tr.appendChild(ref);
-
-    fragment.appendChild(tr);
-  }
-
-  tableBody.appendChild(fragment);
-  setStatus(`Mostrando ${items.length} registro(s).`);
+    tr.innerHTML = `
+      <td>${item.numero_registro_bem || '-'}</td>
+      <td>${item.descricao_bem1 || '-'}</td> 
+      <td>${item.data_aquisicao_bem ? item.data_aquisicao_bem.split('T')[0] : '-'}</td>
+      <td>${item.data_referencia_bem || '-'}</td>
+    `;
+    tableBody.appendChild(tr);
+  });
+  setStatus(`Mostrando ${items.length} registros.`);
 }
 
 function applyFilterAndSort() {
-  const term = searchInput.value.trim().toLowerCase();
+  const term = searchInput.value.toLowerCase();
+  
+  // Filtra por descricao_bem1
+  let filtered = originalItems.filter(item => 
+    String(item.descricao_bem1 || "").toLowerCase().includes(term)
+  );
 
-  let filtered = originalItems;
-
-  if (term) {
-    filtered = originalItems.filter((x) =>
-      String(x.descricao_bem ?? "").toLowerCase().includes(term)
-    );
-  }
-
-  const dir = sortDirection;
+  // Ordena por descricao_bem1
   filtered.sort((a, b) => {
-    const da = String(a.descricao_bem ?? "").toLowerCase();
-    const db = String(b.descricao_bem ?? "").toLowerCase();
-    if (da < db) return dir === "asc" ? -1 : 1;
-    if (da > db) return dir === "asc" ? 1 : -1;
-    return 0;
+    const valA = String(a.descricao_bem1 || "").toLowerCase();
+    const valB = String(b.descricao_bem1 || "").toLowerCase();
+    if (sortDirection === "asc") return valA.localeCompare(valB);
+    return valB.localeCompare(valA);
   });
 
-  viewItems = filtered;
-  renderTable(viewItems);
+  renderTable(filtered);
 }
 
 async function loadData() {
-  setStatus("Carregando dados da API...");
-  tableBody.innerHTML = "";
-
-  const res = await fetch(API_URL);
-
-  // Mesmo que a API devolva HTTP 200 em erro, ainda assim vamos tentar ler o JSON
-  const json = await res.json();
-
-  console.log("Resposta bruta da API:", json);
-
-  const items = normalizeToArray(json);
-
-  if (!items.length) {
-    setStatus("Não consegui encontrar a lista de itens no retorno. Veja o console (F12) e me diga quais chaves aparecem.");
-    return;
+  try {
+    setStatus("Buscando dados (via Proxy)...");
+    const response = await fetch(API_URL);
+    if (!response.ok) throw new Error("Erro na requisição");
+    
+    const data = await response.json();
+    originalItems = Array.isArray(data) ? data : (data.data || []);
+    
+    applyFilterAndSort();
+  } catch (error) {
+    console.error(error);
+    setStatus("Erro ao carregar dados. Verifique o console (F12).");
   }
-
-  originalItems = items;
-  applyFilterAndSort();
 }
 
 sortBtn.addEventListener("click", () => {
   sortDirection = sortDirection === "asc" ? "desc" : "asc";
-  sortBtn.textContent =
-    sortDirection === "asc" ? "Ordenar descrição: A–Z" : "Ordenar descrição: Z–A";
+  sortBtn.textContent = sortDirection === "asc" ? "Ordenar: A–Z" : "Ordenar: Z–A";
   applyFilterAndSort();
 });
 
-searchInput.addEventListener("input", () => {
-  applyFilterAndSort();
-});
+searchInput.addEventListener("input", applyFilterAndSort);
 
-reloadBtn.addEventListener("click", () => {
-  loadData();
-});
-
-// Inicia
 loadData();
